@@ -1,0 +1,60 @@
+groups:
+  - name: availability-slo
+    rules:
+      - record: lab:slo_availability_burn:30s
+        expr: (sum(rate(lab_requests_total{outcome="error"}[30s])) / sum(rate(lab_requests_total[30s]))) / 0.001
+      - record: lab:slo_availability_burn:1m
+        expr: (sum(rate(lab_requests_total{outcome="error"}[1m])) / sum(rate(lab_requests_total[1m]))) / 0.001
+      - record: lab:slo_availability_burn:5m
+        expr: (sum(rate(lab_requests_total{outcome="error"}[5m])) / sum(rate(lab_requests_total[5m]))) / 0.001
+      - record: lab:slo_availability_burn:1h
+        expr: (sum(rate(lab_requests_total{outcome="error"}[1h])) / sum(rate(lab_requests_total[1h]))) / 0.001
+      - record: lab:slo_availability_burn:30m
+        expr: (sum(rate(lab_requests_total{outcome="error"}[30m])) / sum(rate(lab_requests_total[30m]))) / 0.001
+      - record: lab:slo_availability_burn:6h
+        expr: (sum(rate(lab_requests_total{outcome="error"}[6h])) / sum(rate(lab_requests_total[6h]))) / 0.001
+      - alert: LabAvailabilityFastBurn
+        expr: (lab:slo_availability_burn:1h > 14.4 and lab:slo_availability_burn:5m > 14.4) and on() (sum(count_over_time(up{job="lab-api"}[1h])) >= 700) and on() (sum(increase(lab_requests_total[5m])) >= 50)
+        for: 1m
+        labels:
+          severity: page
+          profile: production-style
+        annotations:
+          summary: "Fast 30-day availability error-budget burn"
+          description: "Error ratio exceeds 1.44% in both the 1h and 5m windows."
+      - alert: LabAvailabilitySlowBurn
+        expr: (lab:slo_availability_burn:6h > 6 and lab:slo_availability_burn:30m > 6) and on() (sum(count_over_time(up{job="lab-api"}[6h])) >= 4250) and on() (sum(increase(lab_requests_total[30m])) >= 50)
+        for: 5m
+        labels:
+          severity: ticket
+          profile: production-style
+        annotations:
+          summary: "Sustained 30-day availability error-budget burn"
+          description: "Error ratio exceeds 0.6% in both the 6h and 30m windows."
+      - alert: LabDemoBurn
+        expr: (lab:slo_availability_burn:1m > 20 and lab:slo_availability_burn:30s > 20) and on() (sum(increase(lab_requests_total[30s])) >= 10)
+        for: 15s
+        labels:
+          severity: demo
+          profile: accelerated
+        annotations:
+          summary: "Synthetic availability incident"
+          description: "The 30s and 1m error-budget burn rates exceed 20x."
+      - alert: LabDemoLatency
+        expr: ((sum(rate(lab_request_duration_seconds_bucket{le="0.3"}[1m])) / sum(rate(lab_request_duration_seconds_count[1m]))) < 0.95) and on() (sum(increase(lab_request_duration_seconds_count[1m])) >= 10)
+        for: 15s
+        labels:
+          severity: demo
+          profile: accelerated
+        annotations:
+          summary: "Synthetic latency objective missed"
+          description: "Less than 95% of work responses finish within 300ms over 1m."
+      - alert: LabTargetDown
+        expr: up{job="lab-api"} == 0
+        for: 15s
+        labels:
+          severity: page
+          profile: local
+        annotations:
+          summary: "API scrape unavailable"
+          description: "Prometheus cannot scrape the API. Request metrics cannot describe a complete outage."

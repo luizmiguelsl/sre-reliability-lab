@@ -1,0 +1,99 @@
+rule_files:
+  - rules.yml
+evaluation_interval: 5s
+tests:
+  - interval: 5s
+    input_series:
+      - series: 'lab_requests_total{outcome="success",instance="api:8080"}'
+        values: '0+10x40'
+      - series: 'lab_requests_total{outcome="error",instance="api:8080"}'
+        values: '0+5x40'
+      - series: 'up{job="lab-api",instance="api:8080"}'
+        values: '1+0x40'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: LabDemoBurn
+        exp_alerts:
+          - exp_labels:
+              severity: demo
+              profile: accelerated
+            exp_annotations:
+              summary: "Synthetic availability incident"
+              description: "The 30s and 1m error-budget burn rates exceed 20x."
+  - interval: 5s
+    input_series:
+      - series: 'lab_requests_total{outcome="success",instance="api:8080"}'
+        values: '0+10x40'
+      - series: 'lab_requests_total{outcome="error",instance="api:8080"}'
+        values: '0+0x40'
+      - series: 'up{job="lab-api",instance="api:8080"}'
+        values: '1+0x40'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: LabDemoBurn
+        exp_alerts: []
+  - interval: 5s
+    input_series:
+      - series: 'up{job="lab-api",instance="api:8080"}'
+        values: '0+0x8'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: LabTargetDown
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              profile: local
+              job: lab-api
+              instance: api:8080
+            exp_annotations:
+              summary: "API scrape unavailable"
+              description: "Prometheus cannot scrape the API. Request metrics cannot describe a complete outage."
+  - interval: 5s
+    input_series:
+      - series: 'lab_request_duration_seconds_bucket{le="0.3",instance="api:8080"}'
+        values: '0+5x40'
+      - series: 'lab_request_duration_seconds_count{instance="api:8080"}'
+        values: '0+10x40'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: LabDemoLatency
+        exp_alerts:
+          - exp_labels:
+              severity: demo
+              profile: accelerated
+            exp_annotations:
+              summary: "Synthetic latency objective missed"
+              description: "Less than 95% of work responses finish within 300ms over 1m."
+  - interval: 5s
+    input_series:
+      - series: 'lab_requests_total{outcome="success",instance="api:8080"}'
+        values: '0+0x40'
+      - series: 'lab_requests_total{outcome="error",instance="api:8080"}'
+        values: '0+0x40'
+      - series: 'up{job="lab-api",instance="api:8080"}'
+        values: '1+0x40'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: LabDemoBurn
+        exp_alerts: []
+  - interval: 5s
+    input_series:
+      - series: 'lab_requests_total{outcome="success",instance="api:8080"}'
+        values: '0+10x840'
+      - series: 'lab_requests_total{outcome="error",instance="api:8080"}'
+        values: '0+2x840'
+      - series: 'up{job="lab-api",instance="api:8080"}'
+        values: '1+0x840'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: LabAvailabilityFastBurn
+        exp_alerts: []
+      - eval_time: 65m
+        alertname: LabAvailabilityFastBurn
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              profile: production-style
+            exp_annotations:
+              summary: "Fast 30-day availability error-budget burn"
+              description: "Error ratio exceeds 1.44% in both the 1h and 5m windows."

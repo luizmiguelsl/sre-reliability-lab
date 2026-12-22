@@ -1,0 +1,8 @@
+.git
+.github
+tests
+monitoring
+docs
+__pycache__
+*.pyc
+*.zip

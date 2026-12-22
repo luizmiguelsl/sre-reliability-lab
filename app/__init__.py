@@ -1,0 +1,1 @@
+"""Dependency-free demonstration API."""

@@ -1,0 +1,30 @@
+name: Portfolio verification
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit and HTTP integration tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Validate Compose
+        run: docker compose config --quiet
+      - name: Validate and unit-test Prometheus rules
+        run: |
+          docker run --rm -v "${PWD}/monitoring/prometheus:/rules:ro" --workdir /rules --entrypoint /bin/promtool prom/prometheus:v3.17.0 check rules rules.yml
+          docker run --rm -v "${PWD}/monitoring/prometheus:/rules:ro" --workdir /rules --entrypoint /bin/promtool prom/prometheus:v3.17.0 test rules rules.test.yml
+      - name: Run the exact local stack
+        run: docker compose up -d --build --wait --wait-timeout 120
+      - name: Check service and provisioned dashboard
+        run: python3 tools/smoke.py
+      - name: Capture logs on failure
+        if: failure()
+        run: docker compose logs --tail=100
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v
